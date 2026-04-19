@@ -1,0 +1,853 @@
+{
+  "name": "RSS搜索工作流",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "=https://hnrss.org/newest?q={{ $json.body.finalQuery }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1440,
+        640
+      ],
+      "id": "64b20152-0896-4901-8dc8-7a6030ec9eff",
+      "name": "RSSRead",
+      "alwaysOutputData": true,
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/drive/v1/files/upload_all",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('获取token').item.json.tenant_access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "file_name",
+              "value": "={{$('文本转文件').item.binary.data.fileName}}"
+            },
+            {
+              "name": "parent_type",
+              "value": "explorer"
+            },
+            {
+              "name": "parent_node",
+              "value": "VKikfMc1olI7yQdJjcacG6oxnCh"
+            },
+            {
+              "name": "size",
+              "value": "={{$('文本转文件').item.binary.data.bytes}}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1344,
+        320
+      ],
+      "id": "8c8699a6-b773-4b23-a871-739beff8a235",
+      "name": "上传文档"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n    \"app_id\": \"替换为你的飞书配置\",\n    \"app_secret\": \"替换为你的飞书配置\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        640,
+        160
+      ],
+      "id": "5796869a-045a-4beb-b883-e3e33a98b844",
+      "name": "获取token",
+      "alwaysOutputData": false,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "5e1b3a3a-a3e9-4412-8c05-bf17f12789e5",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -2064,
+        256
+      ],
+      "id": "0daea822-eb3d-4089-9333-b89aec5c5d32",
+      "name": "Webhook",
+      "webhookId": "5e1b3a3a-a3e9-4412-8c05-bf17f12789e5"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"message\": \"没有查到任何结果\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -64,
+        704
+      ],
+      "id": "c1cd4939-44b4-4358-8eaf-9596197e1cb5",
+      "name": "没有查到任何结果"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\n// Loop over input items and add a new field called 'myNewField' to the JSON of each one\n\nfor (const item of $input.all()) {\n  item.json.message = '对不起没有查询结果，请稍后重试';\n}\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        608
+      ],
+      "id": "ec2d6945-5c6d-49a7-8103-bfa53e97a552",
+      "name": "无查询结果",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\n\nfor (const item of $input.all()) {\n  item.json.docUrl = \"https://my.feishu.cn/file/\"+item.json.data.file_token;\n   item.json.message = \"搜索结果已经整理为文档，请查阅\";\n}\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        320
+      ],
+      "id": "fa0ffcb8-0d20-4ab8-a2ca-5fc656bbd504",
+      "name": "文件链接拼接"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nfor (const item of $input.all()) {\n  item.json.body.finalQuery= encodeURI(item.json.body.query);\n}\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1648,
+        512
+      ],
+      "id": "049c98e8-6689-47ed-bc97-4ed3f7c7abf5",
+      "name": "关键词编码"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/chat",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"qwen2.5:7b-instruct-q4_K_M\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"你是一个提示词生成专家。用户会提供一个搜索词。你的任务是生成一个用于云端大模型的提示词，这个提示词将指导云端大模型完成以下工作：\\n- 输入是一段汇总了多篇 RSS 文章的长文本，每篇文章以 Markdown 格式呈现（包含标题、链接、发布日期、摘要等），文章之间以 `---` 分隔。\\n- 云端模型需要将长文本按文章切分为多个段落（每个段落对应一篇文章），判断每个段落是否与搜索词相关。\\n- 对于相关的段落，提取其中的标题、内容简介（1-2句话概括核心内容）、原文链接，按指定格式输出。\\n- 对于不相关的段落直接跳过。如果没有任何相关段落，只输出单词 `SKIP`。\\n\\n请严格遵循以下步骤生成云端提示词：\\n\\n1. **理解搜索词的核心主题**  \\n   将用户提供的搜索词扩展为明确的技术/领域主题。例如：\\n   - 搜索词 \\\"RAG\\\" → 主题 \\\"检索增强生成（RAG）\\\"\\n   - 搜索词 \\\"LLM微调\\\" → 主题 \\\"大语言模型微调\\\"\\n   - 搜索词 \\\"向量数据库\\\" → 主题 \\\"向量数据库应用\\\"\\n\\n2. **定义相关性标准**  \\n   相关性指文章包含与主题相关的实质性技术内容（例如方法、实践、工具、优化、架构、案例等），而非仅提及名词或新闻通告。\\n\\n3. **构造云端大模型提示词**  \\n   生成的提示词必须包含以下要素：\\n   - **角色定义**：将云端模型设定为“专业的技术内容筛选助手”。\\n   - **任务说明**：分析下方以 `---` 分隔的多篇文章，逐篇判断是否与“【具体主题】”相关。\\n   - **输出格式**：\\n     - 对于每一篇相关文章，按以下 Markdown 格式输出（一篇接一篇）：\\n     - 对于不相关的文章，不输出任何内容。\\n- 如果所有文章都不相关，仅输出单词 `SKIP`。\\n4. **输出要求**  \\n- 只输出最终生成的云端提示词，不要添加任何额外解释、注释或对话内容。\\n- 云端提示词应直接可复制给云端大模型使用。\\n\\n示例输入：\\n搜索词：RAG\\n\\n示例输出：\\n你是一个专业的技术内容筛选助手。你的任务是判断多篇 RSS 文章是否与“检索增强生成（RAG）”相关。\\n\\n请分析下方 `=====` 分隔符之后的长文本。该文本包含多篇文章，每篇文章以 `## 标题` 开头，以 `---` 分隔。请逐篇判断：\\n\\n- 如果文章包含与 RAG 相关的实质性技术内容（如检索、生成、增强、向量数据库、分块策略、检索优化等），请按以下格式输出该文章的信息：\\n- 如果文章不相关，则跳过，不输出任何内容。\\n\\n处理完所有文章后，如果没有输出任何一条信息，则只输出单词 `SKIP`。\\n\\n\\n现在，请根据用户提供的搜索词生成对应的云端提示词。\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"搜索词：{{ $json.body.query }}\"\n    }\n  ],\n  \"stream\": false\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1168,
+        0
+      ],
+      "id": "5da49eeb-2523-4720-9b78-33aba650d4e9",
+      "name": "本地提示词",
+      "executeOnce": false,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        928,
+        96
+      ],
+      "id": "1cc063f1-46c5-4e5e-8ec6-bd604c05277f",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "MiniMax-M2.7",
+          "mode": "id"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.message.content }}\n=====\n{{ $json.markdownContent }}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1024,
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        128
+      ],
+      "id": "0cb32e5a-c5d6-4fee-9275-9a2b76d9addd",
+      "name": "请求云端模型处理",
+      "retryOnFail": true,
+      "credentials": {
+        "anthropicApi": {
+          "id": "we1FIkJ89aZG47To",
+          "name": "Anthropic account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 获取所有输入项（数组形式）\nconst items = $input.all();\n\n// 定义 Markdown 生成函数\nfunction formatAsMarkdown(entry) {\n  const title = entry.json.title || '无标题';\n  const link = entry.json.link || '';\n  const pubDate = entry.json.pubDate ? new Date(entry.json.pubDate).toLocaleString() : '日期未知';\n  const contentSnippet = entry.json.contentSnippet || '';\n  const comments = entry.json.comments || '';\n  \n  let md = `## ${title}\\n\\n`;\n  md += `- **链接**: [${link}](${link})\\n`;\n  md += `- **发布日期**: ${pubDate}\\n`;\n  if (comments) {\n    md += `- **讨论**: [Hacker News](${comments})\\n`;\n  }\n  md += `\\n**摘要**:\\n${contentSnippet}\\n`;\n  md += `\\n---\\n\\n`;\n  return md;\n}\n\n// 将所有条目合并\nlet fullMarkdown = '';\nfor (const item of items) {\n  fullMarkdown += formatAsMarkdown(item);\n}\n\n// 可选：在最前面加一个总标题\nfullMarkdown = `# RSS 订阅汇总\\n\\n` + fullMarkdown;\n\n// 输出一个包含合并文本的对象\nreturn [{ json: { markdownContent: fullMarkdown } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1232,
+        640
+      ],
+      "id": "b70939d2-241d-4727-90fd-5142cc0ae196",
+      "name": "搜索结果合并"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "1582b846-1655-49b0-88e0-c8ce3f1012e1",
+              "leftValue": "={{ $('RSSRead').item}}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "ef4b4018-d11a-48ff-8975-7e325a7fd679",
+              "leftValue": "={{ $('RSSRead').item.json}}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1040,
+        432
+      ],
+      "id": "33a53cb2-379b-4464-bb8d-e2bd566f02cb",
+      "name": "搜索结果判断",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"检索结果正在分析中，请耐心等待～\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -736,
+        288
+      ],
+      "id": "ad9d605e-0081-4fe4-90da-35df214a567b",
+      "name": "先行通知耐心等待"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "91833720-ee0e-4427-ac66-ec5f6ec13218",
+              "leftValue": "={{ $('请求云端模型处理').item.json.content[1].text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "1eef1290-b15c-4536-8522-a05a62f184f6",
+              "leftValue": "={{ $('请求云端模型处理').item.json.content[1].type }}",
+              "rightValue": "text",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        208,
+        128
+      ],
+      "id": "78899f35-7728-4f52-8efd-1e5f73060d9a",
+      "name": "云端模型结果判断"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -368,
+        -16
+      ],
+      "id": "e10d0432-5abe-4cbd-aa13-c927b1ecf773",
+      "name": "大模型请求参数汇总"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. 初始化一个数组，用于存储有效的 Markdown 文本\nconst validMarkdowns = [];\n\n// 2. Loop over input items (使用你提供的测试代码结构)\nfor (const item of $('请求云端模型处理').all()) {\n  // 3. 检查数据结构是否存在，并进行条件过滤\n  // 确保 item.json 是对象，content 是数组\n  if (item.json && Array.isArray(item.json.content)) {\n    // 遍历 content 数组中的每一个元素\n    for (const contentItem of item.json.content) {\n      // 4. 核心判断逻辑：\n      // - type 必须是 \"text\"\n      // - text 字段存在且不等于 \"SKIP\" (忽略大小写和空格)\n      if (\n        contentItem.type === \"text\" &&\n        contentItem.text &&\n        contentItem.text.trim() !== \"SKIP\"\n      ) {\n        // 5. 符合条件，推入数组\n        // 如果 text 本身就是 MD 格式，直接推入\n        validMarkdowns.push(contentItem.text);\n      }\n    }\n  }\n}\n\n// 6. 合并文本\n// 使用两个换行符连接，保证 MD 格式不会因为粘连而错乱\nlet mergedContent = \"NO_VALID_CONTENT_FOUND\";\nif (validMarkdowns.length > 0) {\n  mergedContent = validMarkdowns.join(\"\\n\\n\");\n} else {\n  console.log(\"Warning: No valid Markdown content was found to merge.\");\n}\n\n// 7. 整合回你要求的输出结构\n// 这里将合并后的结果赋值给 myNewField\nfor (const item of $input.all()) {\n  // 直接修改 JSON 内容\n  item.json.myNewField = mergedContent;\n  \n  // 如果你希望保留原始的 content 数组，可以注释掉下面这行\n  // 如果你只想保留合并后的结果，可以取消注释下面这行：\n  // item.json.content = mergedContent; \n}\n\n// 8. 返回修改后的所有项\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        -32
+      ],
+      "id": "3ee40d93-f349-4b19-a189-2c51c838f03c",
+      "name": "云端结果格式化"
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "myNewField",
+        "options": {
+          "encoding": "utf8",
+          "fileName": "={{ $now.format('yyyy-MM-dd')}}_{{$now.toMillis()}}.md"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1072,
+        320
+      ],
+      "id": "faa5242d-379e-443c-b5ea-cb3f3d411dee",
+      "name": "文本转文件",
+      "alwaysOutputData": false,
+      "executeOnce": false,
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "Content-Type"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n    \"app_id\": \"替换为你的飞书配置\",\n    \"app_secret\": \"替换为你的飞书配置\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1232,
+        608
+      ],
+      "id": "5940846b-dd0b-4b88-b529-15eccfc151c8",
+      "name": "无结果-发消息token"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "Content-Type"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n    \"app_id\": \"替换为你的飞书配置\",\n    \"app_secret\": \"替换为你的飞书配置\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1904,
+        336
+      ],
+      "id": "db9abe11-0149-4230-a859-7b89839eb5f1",
+      "name": "有结果-发消息token"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/im/v1/messages",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "receive_id_type",
+              "value": "chat_id"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.tenant_access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={\"text\":\"{{ $('无查询结果').item.json.message }}\"}"
+            },
+            {
+              "name": "msg_type",
+              "value": "text"
+            },
+            {
+              "name": "receive_id",
+              "value": "oc_3aac15107e5229b836c0904f5cc5b0a0"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2272,
+        688
+      ],
+      "id": "1a9c1762-2233-4eb9-aabc-9b9191412b20",
+      "name": "无结果-发送飞书消息"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/im/v1/messages",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "receive_id_type",
+              "value": "chat_id"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.tenant_access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={\"text\":\"{{ $('文件链接拼接').item.json.message }}，{{ $('文件链接拼接').item.json.docUrl }}\"}"
+            },
+            {
+              "name": "msg_type",
+              "value": "text"
+            },
+            {
+              "name": "receive_id",
+              "value": "oc_3aac15107e5229b836c0904f5cc5b0a0"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2272,
+        416
+      ],
+      "id": "59a8db46-489f-492f-9a71-f12dc4f04283",
+      "name": "有结果-发送飞书消息"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "RSSRead": {
+      "main": [
+        [
+          {
+            "node": "搜索结果合并",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "上传文档": {
+      "main": [
+        [
+          {
+            "node": "文件链接拼接",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "获取token": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "关键词编码",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "本地提示词",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "没有查到任何结果": {
+      "main": [
+        [
+          {
+            "node": "无查询结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "无查询结果": {
+      "main": [
+        [
+          {
+            "node": "无结果-发消息token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "文件链接拼接": {
+      "main": [
+        [
+          {
+            "node": "有结果-发消息token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "关键词编码": {
+      "main": [
+        [
+          {
+            "node": "RSSRead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "本地提示词": {
+      "main": [
+        [
+          {
+            "node": "大模型请求参数汇总",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "文本转文件",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "请求云端模型处理": {
+      "main": [
+        [
+          {
+            "node": "云端模型结果判断",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "搜索结果合并": {
+      "main": [
+        [
+          {
+            "node": "搜索结果判断",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "搜索结果判断": {
+      "main": [
+        [
+          {
+            "node": "先行通知耐心等待",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "没有查到任何结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "先行通知耐心等待": {
+      "main": [
+        [
+          {
+            "node": "大模型请求参数汇总",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "云端模型结果判断": {
+      "main": [
+        [
+          {
+            "node": "云端结果格式化",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "获取token",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "无查询结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "大模型请求参数汇总": {
+      "main": [
+        [
+          {
+            "node": "请求云端模型处理",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "云端结果格式化": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "文本转文件": {
+      "main": [
+        [
+          {
+            "node": "上传文档",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "无结果-发消息token": {
+      "main": [
+        [
+          {
+            "node": "无结果-发送飞书消息",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "有结果-发消息token": {
+      "main": [
+        [
+          {
+            "node": "有结果-发送飞书消息",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "5f33935f-11e2-4e02-aaa3-a434478f1567",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e9991dedab3a69c638c0621ebea67fe602e15cd195173b4f2f8c608625edbcff"
+  },
+  "id": "xDKHejr1WrhUiISm",
+  "tags": []
+}
